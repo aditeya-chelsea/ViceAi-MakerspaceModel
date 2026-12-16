@@ -1,0 +1,2065 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MAKERSPACE LANGUAGE MODEL (MLM) | Vice City AI Image Detector</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230D0514'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%23FF007F'/%3E%3Ctext x='32' y='40' font-family='sans-serif' font-weight='800' font-size='22' text-anchor='middle' fill='%23F8F1FF'%3EVI%3C/text%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg-void: #0D0514;
+      --bg-mulberry: #160822;
+      --surface-primary: rgba(28, 11, 41, 0.88);
+      --surface-secondary: rgba(38, 15, 54, 0.9);
+      --surface-inset: rgba(13, 5, 20, 0.68);
+      --neon-magenta: #FF007F;
+      --sunset-pink: #FF4DA6;
+      --electric-cyan: #00F0FF;
+      --sunset-orange: #FF8C00;
+      --text-main: #F8F1FF;
+      --text-secondary: rgba(248, 241, 255, 0.78);
+      --text-muted: rgba(248, 241, 255, 0.58);
+      --border-hairline: rgba(255, 77, 166, 0.2);
+      --border-strong: rgba(255, 77, 166, 0.42);
+      --radius-container: 10px;
+      --radius-card: 8px;
+      --radius-button: 6px;
+      --radius-preview: 6px;
+      --radius-small: 4px;
+      --font-display: "Bahnschrift", "DIN Alternate", "Arial Narrow", "Liberation Sans Narrow", system-ui, sans-serif;
+      --font-sans: "Inter", "Segoe UI", "Liberation Sans", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", "Liberation Mono", ui-monospace, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg-void);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse 80% 45% at 50% -12%, rgba(255, 0, 127, 0.16) 0%, rgba(255, 140, 0, 0.05) 45%, transparent 75%),
+        radial-gradient(ellipse 55% 40% at 88% 12%, rgba(0, 240, 255, 0.09) 0%, transparent 65%),
+        linear-gradient(180deg, var(--bg-void) 0%, var(--bg-mulberry) 55%, var(--bg-void) 100%);
+      color: var(--text-main);
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+    }
+
+    /* Top Utility Telemetry Bar */
+    .telemetry-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding: 0 2px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .telemetry-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .telemetry-brand svg {
+      color: var(--electric-cyan);
+    }
+
+    .telemetry-status-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px;
+      border-radius: var(--radius-small);
+      background: var(--surface-primary);
+      border: 1px solid rgba(248, 241, 255, 0.14);
+      color: var(--text-secondary);
+    }
+
+    .status-pill.is-online {
+      border-color: rgba(0, 240, 255, 0.36);
+      color: var(--text-main);
+    }
+
+    .status-pill.is-error {
+      border-color: rgba(255, 0, 127, 0.55);
+      color: #FFD5E8;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--sunset-orange);
+      flex-shrink: 0;
+    }
+
+    .status-pill.is-online .status-dot {
+      background: var(--electric-cyan);
+      box-shadow: 0 0 6px rgba(0, 240, 255, 0.65);
+    }
+
+    .status-pill.is-error .status-dot {
+      background: var(--neon-magenta);
+    }
+
+    /* Hero Section */
+    .hero-banner {
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 24px;
+      padding: 34px 32px 30px;
+      border-radius: var(--radius-container);
+      background: linear-gradient(140deg, rgba(38, 15, 54, 0.92) 0%, rgba(22, 8, 34, 0.96) 60%, rgba(13, 5, 20, 0.98) 100%);
+      border: 1px solid var(--border-hairline);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .hero-banner::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--electric-cyan) 0%, var(--neon-magenta) 52%, var(--sunset-orange) 100%);
+      opacity: 0.85;
+    }
+
+    .hero-artwork {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0.55;
+      mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.45) 45%, rgba(0, 0, 0, 0.92) 100%);
+      -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.45) 45%, rgba(0, 0, 0, 0.92) 100%);
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 28px;
+      align-items: end;
+    }
+
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--electric-cyan);
+    }
+
+    .hero-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.025em;
+      line-height: 1.02;
+      font-size: clamp(2rem, 4.3vw, 3.2rem);
+      color: var(--text-main);
+    }
+
+    .hero-title-accent {
+      display: block;
+      color: var(--sunset-pink);
+    }
+
+    .hero-subtitle {
+      margin: 10px 0 0;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .hero-specs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(248, 241, 255, 0.1);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .spec-item strong {
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    .vi-badge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 144px;
+      padding: 14px 18px;
+      border-radius: var(--radius-card);
+      background: rgba(13, 5, 20, 0.78);
+      border: 1px solid rgba(255, 77, 166, 0.38);
+      text-align: center;
+    }
+
+    .vi-numeral {
+      font-family: var(--font-display);
+      font-size: 2.35rem;
+      font-weight: 900;
+      line-height: 0.95;
+      letter-spacing: 0.06em;
+      color: var(--text-main);
+    }
+
+    .vi-label {
+      margin-top: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: var(--sunset-orange);
+    }
+
+    /* Main Sections */
+    .lab-section {
+      position: relative;
+      margin-bottom: 24px;
+      padding: 24px;
+      border-radius: var(--radius-container);
+      background: var(--surface-primary);
+      border: 1px solid var(--border-hairline);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(248, 241, 255, 0.09);
+    }
+
+    .section-title {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-main);
+    }
+
+    .section-title span {
+      color: var(--sunset-pink);
+    }
+
+    .section-meta {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--electric-cyan);
+    }
+
+    /* Dropzone */
+    .dropzone {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      min-height: 224px;
+      padding: 34px 24px;
+      border-radius: var(--radius-card);
+      border: 1.5px dashed rgba(255, 77, 166, 0.5);
+      background: linear-gradient(180deg, rgba(38, 15, 54, 0.45) 0%, rgba(16, 6, 26, 0.72) 100%);
+      cursor: pointer;
+      overflow: hidden;
+      transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+      outline: none;
+    }
+
+    .dropzone:hover,
+    .dropzone:focus-visible,
+    .dropzone.is-dragover {
+      border-color: var(--neon-magenta);
+      background: linear-gradient(180deg, rgba(50, 18, 70, 0.56) 0%, rgba(20, 7, 32, 0.84) 100%);
+      box-shadow: 0 0 0 1px rgba(255, 0, 127, 0.25), inset 0 0 24px rgba(255, 0, 127, 0.08);
+    }
+
+    .dropzone.is-disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    .dropzone-watermark {
+      position: absolute;
+      right: 4%;
+      bottom: -10px;
+      width: 170px;
+      height: 170px;
+      opacity: 0.06;
+      pointer-events: none;
+    }
+
+    .dropzone-inner {
+      position: relative;
+      z-index: 2;
+      max-width: 500px;
+    }
+
+    .upload-icon-wrap {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-button);
+      background: var(--surface-inset);
+      border: 1px solid rgba(255, 77, 166, 0.38);
+      color: var(--sunset-pink);
+    }
+
+    .dropzone-cta {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.2rem, 2.4vw, 1.55rem);
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-main);
+    }
+
+    .dropzone-sub {
+      margin: 6px 0 14px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .dropzone-formats {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: var(--radius-small);
+      background: var(--surface-inset);
+      border: 1px solid rgba(0, 240, 255, 0.28);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      color: var(--electric-cyan);
+    }
+
+    .dropzone-limits {
+      margin: 10px 0 0;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    /* Error Banner */
+    .error-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 14px;
+      padding: 11px 14px;
+      border-radius: var(--radius-button);
+      background: rgba(255, 0, 127, 0.12);
+      border: 1px solid rgba(255, 0, 127, 0.55);
+      border-left: 3px solid var(--neon-magenta);
+      color: #FFE4F2;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+    }
+
+    .error-banner.is-visible {
+      display: flex;
+    }
+
+    .error-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .error-message {
+      word-break: break-word;
+    }
+
+    .error-dismiss {
+      background: transparent;
+      border: 1px solid rgba(255, 77, 166, 0.45);
+      border-radius: var(--radius-small);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      padding: 4px 9px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .error-dismiss:hover {
+      background: rgba(255, 0, 127, 0.2);
+    }
+
+    /* Image Preview Strip */
+    .preview-strip {
+      display: none;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 18px;
+    }
+
+    .preview-strip.is-visible {
+      display: grid;
+    }
+
+    .preview-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      border-radius: var(--radius-preview);
+      background: var(--surface-secondary);
+      border: 1px solid rgba(255, 77, 166, 0.38);
+      overflow: hidden;
+      transition: border-color 0.2s ease, transform 0.16s ease;
+    }
+
+    .preview-card:hover {
+      transform: translateY(-1px);
+      border-color: var(--neon-magenta);
+    }
+
+    .preview-thumb-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: #09030F;
+      overflow: hidden;
+      border-bottom: 1px solid rgba(255, 77, 166, 0.24);
+    }
+
+    .preview-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .preview-index {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      padding: 2px 7px;
+      border-radius: var(--radius-small);
+      background: rgba(13, 5, 20, 0.86);
+      border: 1px solid rgba(0, 240, 255, 0.4);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--electric-cyan);
+    }
+
+    .preview-remove {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 26px;
+      height: 26px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-small);
+      background: rgba(13, 5, 20, 0.86);
+      border: 1px solid rgba(255, 0, 127, 0.65);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+
+    .preview-remove:hover:not(:disabled) {
+      background: var(--neon-magenta);
+    }
+
+    .preview-remove:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .preview-meta {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .preview-name {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .preview-size {
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      color: var(--text-muted);
+    }
+
+    /* Analyze Action Row */
+    .scan-actions {
+      margin-top: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .queue-counter {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .queue-counter strong {
+      color: var(--electric-cyan);
+    }
+
+    .analyze-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 13px 26px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: var(--radius-button);
+      background: linear-gradient(120deg, var(--neon-magenta) 0%, var(--sunset-pink) 50%, var(--sunset-orange) 100%);
+      color: #FFFFFF;
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(255, 0, 127, 0.25);
+      transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+
+    .analyze-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px rgba(255, 0, 127, 0.36);
+    }
+
+    .analyze-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .analyze-btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+      box-shadow: none;
+      filter: grayscale(0.3);
+    }
+
+    /* Loading Scanner */
+    .scanner-panel {
+      display: none;
+      margin-bottom: 24px;
+      padding: 22px 24px;
+      border-radius: var(--radius-container);
+      background: var(--surface-primary);
+      border: 1px solid rgba(0, 240, 255, 0.42);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+    }
+
+    .scanner-panel.is-visible {
+      display: block;
+    }
+
+    .scanner-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .scanner-title {
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--electric-cyan);
+    }
+
+    .scanner-pct {
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--sunset-pink);
+    }
+
+    .scanner-pct.is-complete {
+      color: var(--electric-cyan);
+    }
+
+    .scanner-track {
+      position: relative;
+      height: 10px;
+      width: 100%;
+      border-radius: var(--radius-small);
+      background: var(--surface-inset);
+      border: 1px solid rgba(248, 241, 255, 0.14);
+      overflow: hidden;
+    }
+
+    .scanner-bar {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 40%;
+      border-radius: var(--radius-small);
+      background: linear-gradient(90deg, var(--electric-cyan), var(--neon-magenta), var(--sunset-orange));
+      animation: indeterminateSlide 1.3s ease-in-out infinite;
+    }
+
+    .scanner-bar.is-complete {
+      left: 0;
+      width: 100%;
+      animation: none;
+      transition: width 0.2s ease;
+    }
+
+    @keyframes indeterminateSlide {
+      0% { left: -40%; }
+      50% { left: 60%; }
+      100% { left: 100%; }
+    }
+
+    .scanner-diag {
+      margin-top: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    /* Results Section */
+    .results-section {
+      display: none;
+    }
+
+    .results-section.is-visible {
+      display: block;
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 18px;
+    }
+
+    .result-card {
+      --tier-color: var(--electric-cyan);
+      display: flex;
+      flex-direction: column;
+      border-radius: var(--radius-card);
+      background: var(--surface-secondary);
+      border: 1px solid var(--tier-color);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34);
+      overflow: hidden;
+      transition: transform 0.16s ease;
+    }
+
+    .result-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .result-card.tier-ai {
+      --tier-color: var(--neon-magenta);
+    }
+
+    .result-card.tier-uncertain {
+      --tier-color: var(--sunset-orange);
+    }
+
+    .result-card.tier-real {
+      --tier-color: var(--electric-cyan);
+    }
+
+    .result-thumb-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: #08020E;
+      border-bottom: 1px solid rgba(248, 241, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .result-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .result-verdict-badge {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      padding: 4px 9px;
+      border-radius: var(--radius-small);
+      background: rgba(13, 5, 20, 0.9);
+      border: 1px solid var(--tier-color);
+      color: var(--tier-color);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .result-body {
+      padding: 16px 18px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+    }
+
+    .result-filename {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .result-score-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .result-score {
+      font-family: var(--font-display);
+      font-size: 2.35rem;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: 0.02em;
+      color: var(--tier-color);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .result-score-tag {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    /* Probability Meter */
+    .meter-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .meter-track {
+      position: relative;
+      height: 10px;
+      width: 100%;
+      border-radius: var(--radius-small);
+      background: var(--surface-inset);
+      border: 1px solid rgba(248, 241, 255, 0.16);
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      background: var(--tier-color);
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .meter-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      color: var(--text-muted);
+    }
+
+    .disagreement-alert {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius-small);
+      background: rgba(255, 140, 0, 0.12);
+      border: 1px solid rgba(255, 140, 0, 0.48);
+      border-left: 3px solid var(--sunset-orange);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      line-height: 1.45;
+      color: #FFE4BF;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .result-diagnostics {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid rgba(248, 241, 255, 0.1);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      line-height: 1.7;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .diag-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .diag-key {
+      color: var(--text-muted);
+    }
+
+    .diag-val {
+      color: var(--text-main);
+      font-weight: 600;
+      text-align: right;
+    }
+
+    .diag-val.tier-accent {
+      color: var(--tier-color);
+    }
+
+    .report-disclaimer {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(248, 241, 255, 0.08);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    /* Footer & Developer Support */
+    .lab-footer {
+      border-radius: var(--radius-container);
+      background: var(--surface-primary);
+      border: 1px solid var(--border-hairline);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      overflow: hidden;
+    }
+
+    .footer-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 18px 24px;
+    }
+
+    .footer-disclaimers {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 16px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .footer-sep {
+      color: var(--sunset-pink);
+    }
+
+    .reset-btn {
+      padding: 9px 18px;
+      border-radius: var(--radius-button);
+      background: var(--surface-inset);
+      border: 1px solid rgba(0, 240, 255, 0.55);
+      color: var(--electric-cyan);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .reset-btn:hover:not(:disabled) {
+      background: var(--electric-cyan);
+      color: var(--bg-void);
+    }
+
+    .reset-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .support-band {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px 24px;
+      padding: 20px 24px;
+      background: rgba(13, 5, 20, 0.45);
+      border-top: 1px solid rgba(248, 241, 255, 0.09);
+    }
+
+    .support-copy {
+      max-width: 560px;
+    }
+
+    .support-heading {
+      margin: 0 0 6px;
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-main);
+    }
+
+    .support-text {
+      margin: 0 0 10px;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .upi-display {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px;
+      border-radius: var(--radius-small);
+      background: var(--surface-inset);
+      border: 1px solid rgba(255, 77, 166, 0.28);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-main);
+    }
+
+    .support-actions-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .support-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .upi-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: var(--radius-button);
+      background: linear-gradient(120deg, var(--neon-magenta), var(--sunset-orange));
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+      text-decoration: none;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    .upi-btn:hover {
+      transform: translateY(-1px);
+      opacity: 0.95;
+    }
+
+    .copy-upi-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 15px;
+      border-radius: var(--radius-button);
+      background: var(--surface-secondary);
+      border: 1px solid rgba(248, 241, 255, 0.22);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .copy-upi-btn:hover {
+      border-color: var(--electric-cyan);
+      background: rgba(0, 240, 255, 0.1);
+    }
+
+    .copy-upi-btn.is-copied {
+      border-color: var(--electric-cyan);
+      color: var(--electric-cyan);
+    }
+
+    .support-feedback {
+      min-height: 1.2em;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--electric-cyan);
+      text-align: right;
+    }
+
+    .support-feedback.is-note {
+      color: var(--text-muted);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 820px) {
+      .hero-content {
+        grid-template-columns: 1fr;
+        align-items: start;
+      }
+
+      .vi-badge {
+        justify-self: start;
+        flex-direction: row;
+        gap: 12px;
+        padding: 10px 16px;
+      }
+
+      .preview-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .support-actions-wrap {
+        align-items: flex-start;
+      }
+
+      .support-feedback {
+        text-align: left;
+      }
+    }
+
+    @media (max-width: 580px) {
+      .app-shell {
+        padding: 14px 12px 32px;
+      }
+
+      .hero-banner,
+      .lab-section {
+        padding: 18px 16px;
+      }
+
+      .preview-strip {
+        grid-template-columns: 1fr;
+      }
+
+      .analyze-btn,
+      .reset-btn,
+      .upi-btn,
+      .copy-upi-btn {
+        width: 100%;
+      }
+
+      .support-actions {
+        width: 100%;
+      }
+
+      .footer-top,
+      .support-band {
+        padding: 16px;
+      }
+
+      .footer-sep {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top System Telemetry Bar -->
+    <header class="telemetry-bar" aria-label="System telemetry">
+      <div class="telemetry-brand">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+          <path d="M7 12h2l2-5 2 10 2-5h2"></path>
+        </svg>
+        <span>MLM // LOCAL FORENSIC LAB</span>
+      </div>
+      <div class="telemetry-status-group">
+        <div id="statusPill" class="status-pill">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="systemStatusText">SYSTEM: CHECKING...</span>
+        </div>
+        <div id="devicePill" class="status-pill">
+          <span id="deviceStatusText">DEVICE: DETECTING...</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Hero Banner -->
+    <section class="hero-banner" aria-label="Application overview">
+      <!-- Restrained Vice City Sunset & Palm Silhouette Vector Backdrop -->
+      <svg class="hero-artwork" viewBox="0 0 1200 380" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="viceSunGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FFAE00" stop-opacity="0.88" />
+            <stop offset="50%" stop-color="#FF4DA6" stop-opacity="0.82" />
+            <stop offset="100%" stop-color="#FF007F" stop-opacity="0.65" />
+          </linearGradient>
+          <radialGradient id="sunAura" cx="80%" cy="50%" r="42%">
+            <stop offset="0%" stop-color="#FF007F" stop-opacity="0.28" />
+            <stop offset="60%" stop-color="#FF8C00" stop-opacity="0.08" />
+            <stop offset="100%" stop-color="#0D0514" stop-opacity="0" />
+          </radialGradient>
+          <mask id="sunStripes">
+            <rect width="1200" height="380" fill="white" />
+            <rect x="650" y="220" width="420" height="6" fill="black" />
+            <rect x="650" y="238" width="420" height="8" fill="black" />
+            <rect x="650" y="258" width="420" height="11" fill="black" />
+            <rect x="650" y="281" width="420" height="15" fill="black" />
+          </mask>
+        </defs>
+
+        <rect width="1200" height="380" fill="url(#sunAura)" />
+        <circle cx="920" cy="192" r="130" fill="url(#viceSunGrad)" mask="url(#sunStripes)" opacity="0.58" />
+        <line x1="0" y1="306" x2="1200" y2="306" stroke="#FF4DA6" stroke-opacity="0.26" stroke-width="1.5" />
+
+        <g fill="none" stroke="#180824" stroke-width="2.2" stroke-linecap="round" opacity="0.85">
+          <path d="M800 124 q7 -8 14 0 q7 -8 14 0" />
+          <path d="M846 104 q6 -6 12 0 q6 -6 12 0" />
+          <path d="M954 116 q6 -6 12 0 q6 -6 12 0" />
+        </g>
+
+        <g fill="#0A0310" opacity="0.86">
+          <path d="M1076 380 Q1064 270 1042 178 L1054 178 Q1080 268 1100 380 Z" />
+          <path d="M1048 180 C1008 152, 962 158, 928 182 C972 170, 1010 172, 1048 186 Z" />
+          <path d="M1048 180 C1014 134, 968 122, 930 134 C974 138, 1012 152, 1046 182 Z" />
+          <path d="M1048 180 C1054 130, 1090 108, 1132 116 C1096 128, 1070 148, 1050 182 Z" />
+          <path d="M1048 180 C1090 148, 1140 152, 1178 178 C1136 166, 1092 168, 1050 184 Z" />
+          <path d="M1048 180 C1084 182, 1120 206, 1140 238 C1112 210, 1082 194, 1048 186 Z" />
+          <path d="M1048 180 C1018 192, 986 218, 972 250 C994 220, 1020 202, 1048 188 Z" />
+        </g>
+      </svg>
+
+      <div class="hero-content">
+        <div>
+          <div class="hero-kicker">
+            <span>VICE CITY EDITION</span>
+            <span>//</span>
+            <span>LOCAL NEURAL INFERENCE</span>
+          </div>
+          <h1 class="hero-title">
+            MAKERSPACE
+            <span class="hero-title-accent">LANGUAGE MODEL</span>
+          </h1>
+          <p class="hero-subtitle">ARTIFICIAL INTELLIGENCE IMAGE ANALYSIS SYSTEM</p>
+          <div class="hero-specs">
+            <span class="spec-item">MODEL: <strong id="heroModelName">Detecting...</strong></span>
+            <span class="spec-item">VERSION: <strong id="heroDetectorVersion">Detecting...</strong></span>
+            <span class="spec-item">BATCH: <strong>1–3 IMAGES</strong></span>
+            <span class="spec-item">RUNTIME: <strong>LOCAL ON-DEVICE</strong></span>
+          </div>
+        </div>
+
+        <div class="vi-badge" aria-label="VI Detector badge">
+          <div class="vi-numeral">VI</div>
+          <div class="vi-label">VI / DETECTOR</div>
+        </div>
+      </div>
+    </section>
+
+    <main>
+      <!-- 01 // Vice City Dropzone -->
+      <section class="lab-section" aria-labelledby="dropzoneHeading">
+        <div class="section-header">
+          <h2 id="dropzoneHeading" class="section-title"><span>01 //</span> VICE CITY DROPZONE</h2>
+          <div class="section-meta" id="queueMeta">0 / 3 SLOTS ARMED</div>
+        </div>
+
+        <input
+          id="fileInput"
+          class="sr-only"
+          type="file"
+          accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+          multiple
+        >
+
+        <div
+          id="dropzone"
+          class="dropzone"
+          role="button"
+          tabindex="0"
+          aria-label="Drop 1 to 3 images to scan or select files from your device"
+        >
+          <!-- Subtle Palm Watermark -->
+          <svg class="dropzone-watermark" viewBox="0 0 200 200" fill="#FF4DA6" aria-hidden="true">
+            <path d="M110 200 Q105 135 92 80 L100 80 Q116 135 124 200 Z" />
+            <path d="M96 82 C64 62, 34 68, 12 88 C42 78, 68 80, 96 88 Z" />
+            <path d="M96 82 C68 48, 36 38, 14 48 C46 50, 70 62, 94 84 Z" />
+            <path d="M96 82 C102 44, 128 28, 158 34 C132 44, 114 58, 98 84 Z" />
+            <path d="M96 82 C128 60, 162 64, 188 86 C158 76, 128 78, 98 86 Z" />
+            <path d="M96 82 C122 90, 146 110, 158 134 C138 114, 118 98, 96 88 Z" />
+          </svg>
+
+          <div class="dropzone-inner">
+            <div class="upload-icon-wrap" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+            </div>
+            <p class="dropzone-cta">DROP 1 TO 3 IMAGES TO SCAN</p>
+            <p class="dropzone-sub">OR SELECT FILES FROM YOUR DEVICE</p>
+            <span class="dropzone-formats">PNG / JPG / JPEG / WEBP</span>
+            <p class="dropzone-limits">MAX 10 MB PER IMAGE // LOCAL INFERENCE ONLY</p>
+          </div>
+        </div>
+
+        <!-- Validation / Backend Error Box -->
+        <div id="errorBanner" class="error-banner" role="alert" aria-live="assertive">
+          <div class="error-left">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FF007F" stroke-width="2" aria-hidden="true">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <line x1="12" y1="9" x2="12" y2="13"></line>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            <span id="errorMessage" class="error-message"></span>
+          </div>
+          <button id="dismissErrorBtn" class="error-dismiss" type="button">DISMISS</button>
+        </div>
+
+        <!-- Image Preview Strip -->
+        <div id="previewStrip" class="preview-strip" aria-label="Selected images preview"></div>
+
+        <!-- Analyze CTA Row -->
+        <div class="scan-actions">
+          <div id="queueSummary" class="queue-counter">
+            SELECT <strong>1–3 IMAGES</strong> TO ARM SCANNER
+          </div>
+          <button id="analyzeBtn" class="analyze-btn" type="button" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <span>ANALYZE IMAGES // START SCAN</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Loading Interface -->
+      <section id="scannerPanel" class="scanner-panel" aria-live="polite" aria-label="Scanner progress">
+        <div class="scanner-head">
+          <div class="scanner-title">LOADING SCANNER...</div>
+          <div id="scannerPercent" class="scanner-pct">ACTIVE // --%</div>
+        </div>
+        <div class="scanner-track">
+          <div id="scannerBar" class="scanner-bar"></div>
+        </div>
+        <div id="scannerDiag" class="scanner-diag">
+          DISPATCHING BATCH TO LOCAL INFERENCE ENGINE...
+        </div>
+      </section>
+
+      <!-- 02 // Detection Report -->
+      <section id="resultsSection" class="lab-section results-section" aria-labelledby="resultsHeading">
+        <div class="section-header">
+          <h2 id="resultsHeading" class="section-title"><span>02 //</span> DETECTION REPORT</h2>
+          <div id="reportSummaryMeta" class="section-meta"></div>
+        </div>
+        <div id="resultsGrid" class="results-grid"></div>
+        <div class="report-disclaimer">
+          PROBABILISTIC NOTICE: AI LIKELIHOOD SCORES ARE CALIBRATED STATISTICAL ESTIMATES, NOT DEFINITIVE FORENSIC PROOF.
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer & Developer Support -->
+    <footer class="lab-footer">
+      <div class="footer-top">
+        <div class="footer-disclaimers">
+          <span>STATISTICAL ESTIMATE ONLY</span>
+          <span class="footer-sep" aria-hidden="true">//</span>
+          <span>MAKERSPACE EXPERIMENTAL BUILD</span>
+          <span class="footer-sep" aria-hidden="true">//</span>
+          <span>NOT DEFINITIVE PROOF</span>
+        </div>
+        <button id="resetBtn" class="reset-btn" type="button">CLEAR SCAN</button>
+      </div>
+
+      <div class="support-band" aria-labelledby="supportHeading">
+        <div class="support-copy">
+          <h2 id="supportHeading" class="support-heading">SUPPORT THE DEVELOPER</h2>
+          <p class="support-text">
+            MLM is an independent project built with passion. If you find it useful, consider supporting its development.
+          </p>
+          <div class="upi-display">
+            <span>UPI: <strong id="upiIdText">aditeyahubhai@fam</strong></span>
+          </div>
+        </div>
+
+        <div class="support-actions-wrap">
+          <div class="support-actions">
+            <a
+              id="supportUpiLink"
+              class="upi-btn"
+              href="upi://pay?pa=aditeyahubhai%40fam&pn=Support%20MLM%20Developer&cu=INR"
+            >
+              SUPPORT VIA UPI
+            </a>
+            <button id="copyUpiBtn" class="copy-upi-btn" type="button">
+              COPY UPI ID
+            </button>
+          </div>
+          <div id="upiFeedback" class="support-feedback is-note" aria-live="polite">
+            Desktop browsers may not handle upi:// links directly; copy the UPI ID to pay in any UPI app.
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      const MAX_FILES = 3;
+      const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
+      const ALLOWED_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
+      const ALLOWED_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/jpg", "image/webp"]);
+      const DEVELOPER_UPI_ID = "aditeyahubhai@fam";
+      const DEFAULT_UPI_HINT =
+        "Desktop browsers may not handle upi:// links directly; copy the UPI ID to pay in any UPI app.";
+
+      const state = {
+        queued: [], // Array of { id, file, objectUrl, fingerprint }
+        resultUrls: [], // Object URLs pinned by currently displayed results
+        isScanning: false,
+        modelId: "Smaug-AI-Image-Detector + OpenFake-SwinV2",
+        detectorVersion: "mlm-v2.0-cal",
+        device: "unknown",
+        modelLoaded: false,
+        copyResetTimer: null,
+      };
+
+      const el = {
+        statusPill: document.getElementById("statusPill"),
+        devicePill: document.getElementById("devicePill"),
+        systemStatusText: document.getElementById("systemStatusText"),
+        deviceStatusText: document.getElementById("deviceStatusText"),
+        heroModelName: document.getElementById("heroModelName"),
+        heroDetectorVersion: document.getElementById("heroDetectorVersion"),
+        dropzone: document.getElementById("dropzone"),
+        fileInput: document.getElementById("fileInput"),
+        queueMeta: document.getElementById("queueMeta"),
+        queueSummary: document.getElementById("queueSummary"),
+        previewStrip: document.getElementById("previewStrip"),
+        analyzeBtn: document.getElementById("analyzeBtn"),
+        errorBanner: document.getElementById("errorBanner"),
+        errorMessage: document.getElementById("errorMessage"),
+        dismissErrorBtn: document.getElementById("dismissErrorBtn"),
+        scannerPanel: document.getElementById("scannerPanel"),
+        scannerPercent: document.getElementById("scannerPercent"),
+        scannerBar: document.getElementById("scannerBar"),
+        scannerDiag: document.getElementById("scannerDiag"),
+        resultsSection: document.getElementById("resultsSection"),
+        reportSummaryMeta: document.getElementById("reportSummaryMeta"),
+        resultsGrid: document.getElementById("resultsGrid"),
+        resetBtn: document.getElementById("resetBtn"),
+        supportUpiLink: document.getElementById("supportUpiLink"),
+        copyUpiBtn: document.getElementById("copyUpiBtn"),
+        upiFeedback: document.getElementById("upiFeedback"),
+      };
+
+      function formatBytes(bytes) {
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function getExtension(filename) {
+        const dot = filename.lastIndexOf(".");
+        return dot >= 0 ? filename.slice(dot).toLowerCase() : "";
+      }
+
+      function shortModelName(modelId) {
+        const parts = String(modelId || "").split("/");
+        return parts[parts.length - 1] || "mlm-detector";
+      }
+
+      function showError(msg) {
+        el.errorMessage.textContent = msg;
+        el.errorBanner.classList.add("is-visible");
+      }
+
+      function clearError() {
+        el.errorMessage.textContent = "";
+        el.errorBanner.classList.remove("is-visible");
+      }
+
+      function revokeResultUrls() {
+        for (const url of state.resultUrls) {
+          URL.revokeObjectURL(url);
+        }
+        state.resultUrls = [];
+      }
+
+      function revokeQueuedUrls() {
+        for (const item of state.queued) {
+          URL.revokeObjectURL(item.objectUrl);
+        }
+      }
+
+      function updateControls() {
+        const count = state.queued.length;
+        el.queueMeta.textContent = `${count} / ${MAX_FILES} SLOTS ARMED`;
+
+        if (count === 0) {
+          el.queueSummary.textContent = "";
+          const prefix = document.createTextNode("SELECT ");
+          const strong = document.createElement("strong");
+          strong.textContent = "1–3 IMAGES";
+          const suffix = document.createTextNode(" TO ARM SCANNER");
+          el.queueSummary.append(prefix, strong, suffix);
+        } else {
+          el.queueSummary.textContent = "";
+          const strong = document.createElement("strong");
+          strong.textContent = `${count} IMAGE${count > 1 ? "S" : ""}`;
+          const suffix = document.createTextNode(" READY FOR LOCAL ANALYSIS");
+          el.queueSummary.append(strong, suffix);
+        }
+
+        el.analyzeBtn.disabled = state.isScanning || count === 0;
+        el.resetBtn.disabled = state.isScanning;
+        el.dropzone.classList.toggle("is-disabled", state.isScanning);
+
+        const removeButtons = el.previewStrip.querySelectorAll(".preview-remove");
+        removeButtons.forEach((btn) => {
+          btn.disabled = state.isScanning;
+        });
+      }
+
+      function createRemoveIcon() {
+        const ns = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(ns, "svg");
+        svg.setAttribute("width", "13");
+        svg.setAttribute("height", "13");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("fill", "none");
+        svg.setAttribute("stroke", "currentColor");
+        svg.setAttribute("stroke-width", "2.5");
+        svg.setAttribute("aria-hidden", "true");
+        const l1 = document.createElementNS(ns, "line");
+        l1.setAttribute("x1", "18");
+        l1.setAttribute("y1", "6");
+        l1.setAttribute("x2", "6");
+        l1.setAttribute("y2", "18");
+        const l2 = document.createElementNS(ns, "line");
+        l2.setAttribute("x1", "6");
+        l2.setAttribute("y1", "6");
+        l2.setAttribute("x2", "18");
+        l2.setAttribute("y2", "18");
+        svg.append(l1, l2);
+        return svg;
+      }
+
+      function renderPreviewStrip() {
+        el.previewStrip.textContent = "";
+        el.previewStrip.classList.toggle("is-visible", state.queued.length > 0);
+
+        state.queued.forEach((item, index) => {
+          const card = document.createElement("article");
+          card.className = "preview-card";
+
+          const thumbWrap = document.createElement("div");
+          thumbWrap.className = "preview-thumb-wrap";
+
+          const img = document.createElement("img");
+          img.className = "preview-thumb";
+          img.src = item.objectUrl;
+          img.alt = item.file.name;
+          img.decoding = "async";
+
+          const idxBadge = document.createElement("span");
+          idxBadge.className = "preview-index";
+          idxBadge.textContent = `0${index + 1}`;
+
+          const removeBtn = document.createElement("button");
+          removeBtn.className = "preview-remove";
+          removeBtn.type = "button";
+          removeBtn.setAttribute("aria-label", `Remove ${item.file.name}`);
+          removeBtn.disabled = state.isScanning;
+          removeBtn.appendChild(createRemoveIcon());
+          removeBtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            removeQueuedFile(item.id);
+          });
+
+          thumbWrap.append(img, idxBadge, removeBtn);
+
+          const meta = document.createElement("div");
+          meta.className = "preview-meta";
+
+          const nameEl = document.createElement("div");
+          nameEl.className = "preview-name";
+          nameEl.textContent = item.file.name;
+          nameEl.title = item.file.name;
+
+          const sizeEl = document.createElement("div");
+          sizeEl.className = "preview-size";
+          sizeEl.textContent = formatBytes(item.file.size);
+
+          meta.append(nameEl, sizeEl);
+          card.append(thumbWrap, meta);
+          el.previewStrip.appendChild(card);
+        });
+
+        updateControls();
+      }
+
+      function removeQueuedFile(id) {
+        if (state.isScanning) return;
+        const idx = state.queued.findIndex((entry) => entry.id === id);
+        if (idx === -1) return;
+        const [removed] = state.queued.splice(idx, 1);
+        URL.revokeObjectURL(removed.objectUrl);
+        renderPreviewStrip();
+      }
+
+      function addFiles(fileList) {
+        if (state.isScanning) return;
+        const incoming = Array.from(fileList || []);
+        if (incoming.length === 0) return;
+
+        clearError();
+        const errors = [];
+
+        for (const file of incoming) {
+          if (state.queued.length >= MAX_FILES) {
+            errors.push(`Maximum of ${MAX_FILES} images reached; extra files were ignored.`);
+            break;
+          }
+
+          const ext = getExtension(file.name);
+          const hasValidExt = ALLOWED_EXTENSIONS.has(ext);
+          const hasValidMime = file.type ? ALLOWED_MIME_TYPES.has(file.type) : false;
+
+          if (!hasValidExt && !hasValidMime) {
+            errors.push(`Unsupported format for "${file.name}". Use PNG, JPG, JPEG, or WEBP.`);
+            continue;
+          }
+
+          if (file.type && !ALLOWED_MIME_TYPES.has(file.type)) {
+            errors.push(`Unsupported MIME type (${file.type}) for "${file.name}".`);
+            continue;
+          }
+
+          if (file.size === 0) {
+            errors.push(`File "${file.name}" is empty.`);
+            continue;
+          }
+
+          if (file.size > MAX_FILE_SIZE_BYTES) {
+            errors.push(`"${file.name}" exceeds the 10 MB per-image limit.`);
+            continue;
+          }
+
+          const fingerprint = `${file.name}::${file.size}::${file.lastModified}`;
+          const isDuplicate = state.queued.some((q) => q.fingerprint === fingerprint);
+          if (isDuplicate) {
+            errors.push(`Duplicate image skipped: "${file.name}".`);
+            continue;
+          }
+
+          const objectUrl = URL.createObjectURL(file);
+          const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+          state.queued.push({ id, file, objectUrl, fingerprint });
+        }
+
+        if (errors.length > 0) {
+          showError(errors[0]);
+        }
+
+        renderPreviewStrip();
+      }
+
+      function setScannerActive(active, completed = false) {
+        if (active) {
+          el.scannerPanel.classList.add("is-visible");
+          el.scannerBar.classList.toggle("is-complete", completed);
+          el.scannerPercent.classList.toggle("is-complete", completed);
+          el.scannerPercent.textContent = completed ? "100% // COMPLETE" : "ACTIVE // --%";
+          el.scannerDiag.textContent = completed
+            ? `INFERENCE COMPLETE ON ${state.device.toUpperCase()} // RENDERING TELEMETRY`
+            : `RUNNING ${shortModelName(state.modelId).toUpperCase()} ON ${state.device.toUpperCase()} (${state.queued.length} IMAGE${state.queued.length > 1 ? "S" : ""})...`;
+        } else {
+          el.scannerPanel.classList.remove("is-visible");
+          el.scannerBar.classList.remove("is-complete");
+          el.scannerPercent.classList.remove("is-complete");
+        }
+      }
+
+      function tierClassForVerdict(verdict, pct) {
+        if (verdict === "LIKELY AI-GENERATED" || pct >= 75) return "tier-ai";
+        if (verdict === "UNCERTAIN / MIXED" || pct >= 40) return "tier-uncertain";
+        return "tier-real";
+      }
+
+      function createDiagRow(label, value, accent = false) {
+        const row = document.createElement("div");
+        row.className = "diag-row";
+        const keyEl = document.createElement("span");
+        keyEl.className = "diag-key";
+        keyEl.textContent = label;
+        const valEl = document.createElement("span");
+        valEl.className = accent ? "diag-val tier-accent" : "diag-val";
+        valEl.textContent = value;
+        row.append(keyEl, valEl);
+        return row;
+      }
+
+      function renderResults(payload, uploadedSnapshots) {
+        revokeResultUrls();
+        el.resultsGrid.textContent = "";
+
+        const results = Array.isArray(payload.results) ? payload.results : [];
+        const deviceUsed = String(payload.device_used || state.device || "cpu").toUpperCase();
+        const totalTimeMs = payload.inference_time_ms;
+        const detectorName = String(payload.detector_name || state.modelId);
+        const detectorVersion = String(payload.detector_version || state.detectorVersion);
+
+        el.reportSummaryMeta.textContent = `DEVICE: ${deviceUsed} // VER: ${detectorVersion} // TOTAL TIME: ${totalTimeMs} MS`;
+
+        results.forEach((result, idx) => {
+          const snapshot = uploadedSnapshots[idx];
+          const pct = Number(result.ai_percentage);
+          const safePct = Number.isFinite(pct) ? Math.min(Math.max(pct, 0), 100) : 0;
+          const tierClass = tierClassForVerdict(result.verdict, safePct);
+          const itemTimeMs = result.inference_time_ms != null ? result.inference_time_ms : totalTimeMs;
+          const reliability = String(result.reliability || result.confidence || "LOW");
+
+          const card = document.createElement("article");
+          card.className = `result-card ${tierClass}`;
+
+          const thumbWrap = document.createElement("div");
+          thumbWrap.className = "result-thumb-wrap";
+
+          const img = document.createElement("img");
+          img.className = "result-thumb";
+          if (snapshot) {
+            const pinnedUrl = URL.createObjectURL(snapshot.file);
+            state.resultUrls.push(pinnedUrl);
+            img.src = pinnedUrl;
+          }
+          img.alt = result.filename || `Scanned image ${idx + 1}`;
+          img.decoding = "async";
+
+          const verdictBadge = document.createElement("div");
+          verdictBadge.className = "result-verdict-badge";
+          verdictBadge.textContent = result.verdict || "UNKNOWN";
+
+          thumbWrap.append(img, verdictBadge);
+
+          const body = document.createElement("div");
+          body.className = "result-body";
+
+          const filenameEl = document.createElement("div");
+          filenameEl.className = "result-filename";
+          filenameEl.textContent = result.filename || (snapshot ? snapshot.file.name : "image");
+          filenameEl.title = filenameEl.textContent;
+
+          const scoreRow = document.createElement("div");
+          scoreRow.className = "result-score-row";
+
+          const scoreEl = document.createElement("div");
+          scoreEl.className = "result-score";
+          scoreEl.textContent = `${safePct}% AI`;
+
+          const scoreTag = document.createElement("div");
+          scoreTag.className = "result-score-tag";
+          scoreTag.textContent = "CALIBRATED AI LIKELIHOOD";
+
+          scoreRow.append(scoreEl, scoreTag);
+
+          const meterWrap = document.createElement("div");
+          meterWrap.className = "meter-wrap";
+
+          const meterTrack = document.createElement("div");
+          meterTrack.className = "meter-track";
+          meterTrack.setAttribute("role", "progressbar");
+          meterTrack.setAttribute("aria-valuemin", "0");
+          meterTrack.setAttribute("aria-valuemax", "100");
+          meterTrack.setAttribute("aria-valuenow", String(safePct));
+
+          const meterFill = document.createElement("div");
+          meterFill.className = "meter-fill";
+          meterFill.style.width = `${safePct}%`;
+          meterTrack.appendChild(meterFill);
+
+          const meterTicks = document.createElement("div");
+          meterTicks.className = "meter-ticks";
+          const tick0 = document.createElement("span");
+          tick0.textContent = "0% REAL";
+          const tick40 = document.createElement("span");
+          tick40.textContent = "40%";
+          const tick75 = document.createElement("span");
+          tick75.textContent = "75%";
+          const tick100 = document.createElement("span");
+          tick100.textContent = "100% AI";
+          meterTicks.append(tick0, tick40, tick75, tick100);
+
+          meterWrap.append(meterTrack, meterTicks);
+
+          body.append(filenameEl, scoreRow, meterWrap);
+
+          if (result.model_disagreement && result.disagreement_warning) {
+            const warnBox = document.createElement("div");
+            warnBox.className = "disagreement-alert";
+            const warnText = document.createElement("span");
+            warnText.textContent = `MODEL DISAGREEMENT // ${result.disagreement_warning}`;
+            warnBox.appendChild(warnText);
+            body.appendChild(warnBox);
+          }
+
+          const diagBox = document.createElement("div");
+          diagBox.className = "result-diagnostics";
+          diagBox.append(
+            createDiagRow("MODEL:", detectorName),
+            createDiagRow("VERSION:", detectorVersion),
+            createDiagRow("DEVICE:", deviceUsed),
+            createDiagRow("DURATION:", `${itemTimeMs} MS`),
+            createDiagRow("RELIABILITY:", reliability, true)
+          );
+          if (result.model_breakdown) {
+            const sm = result.model_breakdown.smaug_ai_percentage;
+            const sw = result.model_breakdown.swinv2_ai_percentage;
+            diagBox.append(createDiagRow("DETECTORS:", `SMAUG ${sm}% | SWINV2 ${sw}%`));
+          }
+
+          body.appendChild(diagBox);
+          card.append(thumbWrap, body);
+          el.resultsGrid.appendChild(card);
+        });
+
+        el.resultsSection.classList.add("is-visible");
+        el.resultsSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      async function handleAnalyze() {
+        if (state.isScanning || state.queued.length === 0) return;
+
+        clearError();
+        state.isScanning = true;
+        updateControls();
+        setScannerActive(true, false);
+
+        const uploadedSnapshots = state.queued.map((item) => ({ file: item.file }));
+        const formData = new FormData();
+        for (const item of state.queued) {
+          formData.append("files", item.file, item.file.name);
+        }
+
+        try {
+          const response = await fetch("/api/detect", {
+            method: "POST",
+            body: formData,
+          });
+
+          let data = null;
+          try {
+            data = await response.json();
+          } catch (_) {
+            data = null;
+          }
+
+          if (!response.ok) {
+            const detail =
+              (data && (data.detail || data.error)) ||
+              `Detection request failed (HTTP ${response.status}).`;
+            throw new Error(detail);
+          }
+
+          setScannerActive(true, true);
+          await new Promise((resolve) => setTimeout(resolve, 220));
+          renderResults(data, uploadedSnapshots);
+        } catch (err) {
+          setScannerActive(false);
+          if (err instanceof TypeError) {
+            el.systemStatusText.textContent = "SYSTEM: OFFLINE";
+            el.statusPill.classList.remove("is-online");
+            el.statusPill.classList.add("is-error");
+            el.devicePill.classList.remove("is-online");
+            showError(
+              "Cannot reach the local backend server. Verify uvicorn is running (uvicorn backend.main:app --host 127.0.0.1 --port 8000) and retry."
+            );
+          } else {
+            showError(err instanceof Error ? err.message : "Network error while contacting backend.");
+          }
+        } finally {
+          state.isScanning = false;
+          setScannerActive(false);
+          updateControls();
+        }
+      }
+
+      function resetAll() {
+        if (state.isScanning) return;
+        revokeQueuedUrls();
+        revokeResultUrls();
+        state.queued = [];
+        el.fileInput.value = "";
+        el.resultsGrid.textContent = "";
+        el.reportSummaryMeta.textContent = "";
+        el.resultsSection.classList.remove("is-visible");
+        setScannerActive(false);
+        clearError();
+        renderPreviewStrip();
+        fetchHealth();
+      }
+
+      async function fetchHealth() {
+        try {
+          const response = await fetch("/api/health", { cache: "no-store" });
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          const health = await response.json();
+          state.modelId = health.model || "Smaug-AI-Image-Detector + OpenFake-SwinV2";
+          state.detectorVersion = health.detector_version || "mlm-v2.0-cal";
+          state.device = health.device || "cpu";
+          state.modelLoaded = Boolean(health.model_loaded);
+
+          el.heroModelName.textContent = state.modelId;
+          el.heroDetectorVersion.textContent = state.detectorVersion;
+          el.deviceStatusText.textContent = `DEVICE: ${state.device.toUpperCase()}`;
+
+          if (state.modelLoaded) {
+            el.systemStatusText.textContent = `SYSTEM: ${String(health.status || "online").toUpperCase()}`;
+            el.statusPill.classList.remove("is-error");
+            el.statusPill.classList.add("is-online");
+            el.devicePill.classList.add("is-online");
+          } else {
+            el.systemStatusText.textContent = "SYSTEM: MODEL NOT LOADED";
+            el.statusPill.classList.remove("is-online");
+            el.statusPill.classList.add("is-error");
+            if (health.error) {
+              showError(health.error);
+            }
+          }
+        } catch (err) {
+          el.systemStatusText.textContent = "SYSTEM: OFFLINE";
+          el.deviceStatusText.textContent = "DEVICE: UNAVAILABLE";
+          el.statusPill.classList.remove("is-online");
+          el.statusPill.classList.add("is-error");
+          showError("Unable to reach backend /api/health endpoint.");
+        }
+      }
+
+      async function copyUpiId() {
+        let copied = false;
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          try {
+            await navigator.clipboard.writeText(DEVELOPER_UPI_ID);
+            copied = true;
+          } catch (_) {
+            copied = false;
+          }
+        }
+
+        if (!copied) {
+          const helper = document.createElement("textarea");
+          helper.value = DEVELOPER_UPI_ID;
+          helper.setAttribute("readonly", "");
+          helper.style.position = "fixed";
+          helper.style.opacity = "0";
+          document.body.appendChild(helper);
+          helper.select();
+          try {
+            copied = document.execCommand("copy");
+          } catch (_) {
+            copied = false;
+          }
+          document.body.removeChild(helper);
+        }
+
+        if (state.copyResetTimer) {
+          clearTimeout(state.copyResetTimer);
+        }
+
+        if (copied) {
+          el.copyUpiBtn.textContent = "COPIED";
+          el.copyUpiBtn.classList.add("is-copied");
+          el.upiFeedback.classList.remove("is-note");
+          el.upiFeedback.textContent = `Copied "${DEVELOPER_UPI_ID}" to clipboard.`;
+          state.copyResetTimer = setTimeout(() => {
+            el.copyUpiBtn.textContent = "COPY UPI ID";
+            el.copyUpiBtn.classList.remove("is-copied");
+            el.upiFeedback.classList.add("is-note");
+            el.upiFeedback.textContent = DEFAULT_UPI_HINT;
+          }, 2600);
+        } else {
+          el.upiFeedback.classList.add("is-note");
+          el.upiFeedback.textContent = `Copy unavailable automatically. Manual UPI ID: ${DEVELOPER_UPI_ID}`;
+        }
+      }
+
+      // Event Wiring
+      el.dropzone.addEventListener("click", () => {
+        if (!state.isScanning) el.fileInput.click();
+      });
+
+      el.dropzone.addEventListener("keydown", (ev) => {
+        if (!state.isScanning && (ev.key === "Enter" || ev.key === " ")) {
+          ev.preventDefault();
+          el.fileInput.click();
+        }
+      });
+
+      el.fileInput.addEventListener("change", (ev) => {
+        addFiles(ev.target.files);
+        el.fileInput.value = "";
+      });
+
+      el.dropzone.addEventListener("dragover", (ev) => {
+        ev.preventDefault();
+        if (!state.isScanning) el.dropzone.classList.add("is-dragover");
+      });
+
+      el.dropzone.addEventListener("dragleave", (ev) => {
+        if (!el.dropzone.contains(ev.relatedTarget)) {
+          el.dropzone.classList.remove("is-dragover");
+        }
+      });
+
+      el.dropzone.addEventListener("drop", (ev) => {
+        ev.preventDefault();
+        el.dropzone.classList.remove("is-dragover");
+        if (!state.isScanning && ev.dataTransfer && ev.dataTransfer.files) {
+          addFiles(ev.dataTransfer.files);
+        }
+      });
+
+      // Prevent stray drops anywhere else on the page from navigating away
+      window.addEventListener("dragover", (ev) => ev.preventDefault());
+      window.addEventListener("drop", (ev) => ev.preventDefault());
+
+      el.dismissErrorBtn.addEventListener("click", clearError);
+      el.analyzeBtn.addEventListener("click", handleAnalyze);
+      el.resetBtn.addEventListener("click", resetAll);
+      el.copyUpiBtn.addEventListener("click", copyUpiId);
+      el.supportUpiLink.addEventListener("click", () => {
+        el.upiFeedback.classList.add("is-note");
+        el.upiFeedback.textContent =
+          `Opening UPI intent. On desktop without a UPI handler, copy "${DEVELOPER_UPI_ID}" into any UPI app.`;
+      });
+
+      window.addEventListener("beforeunload", () => {
+        revokeQueuedUrls();
+        revokeResultUrls();
+      });
+
+      renderPreviewStrip();
+      fetchHealth();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+# Byte-compiled / Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment & secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Local datasets, benchmark caches & model weights
+eval/data/
+eval/predictions_cache.json
+*.safetensors
+*.onnx
+*.bin
+*.pt
+*.pth
+*.ckpt
+
+# Logs, temporary uploads & OS metadata
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+

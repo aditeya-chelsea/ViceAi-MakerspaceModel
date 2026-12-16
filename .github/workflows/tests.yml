@@ -1,0 +1,203 @@
+name: TESTED & WORKING
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Set up Node.js for frontend syntax checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
+          pip install -r requirements.txt httpx
+
+      - name: Verify Python syntax and imports
+        run: |
+          python -m py_compile backend/main.py eval/metrics.py eval/build_dataset.py eval/model_runners.py eval/run_benchmark.py
+          python -c "import fastapi, torch, torchvision, transformers, PIL, backend.main, eval.metrics; print('Imports verified:', backend.main.DETECTOR_VERSION)"
+
+      - name: Validate frontend JavaScript syntax
+        run: |
+          python - <<'EOF'
+          import re
+          import subprocess
+          import tempfile
+          from pathlib import Path
+
+          html = Path("frontend/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.DOTALL)
+          assert len(scripts) == 1, f"Expected 1 inline <script> block, found {len(scripts)}"
+
+          with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
+              tf.write(scripts[0])
+              js_path = Path(tf.name)
+          try:
+              subprocess.run(["node", "--check", str(js_path)], check=True)
+          finally:
+              js_path.unlink(missing_ok=True)
+
+          for marker in (
+              "/api/health",
+              "/api/detect",
+              "aditeyahubhai@fam",
+              "upi://pay?pa=aditeyahubhai%40fam&pn=Support%20MLM%20Developer&cu=INR",
+              "SUPPORT THE DEVELOPER",
+              "CLEAR SCAN",
+          ):
+              assert marker in html, f"Missing frontend marker: {marker}"
+          print("Frontend JS syntax and UI checks passed")
+          EOF
+
+      - name: Run mocked API and core logic tests
+        run: |
+          python - <<'EOF'
+          import io
+          import unittest
+          from unittest.mock import patch
+
+          from fastapi.testclient import TestClient
+          from PIL import Image
+
+          import backend.main as backend_main
+          from eval.metrics import compute_binary_metrics
+
+
+          def make_image_bytes(fmt: str, color: tuple[int, int, int] = (120, 40, 180)) -> bytes:
+              buf = io.BytesIO()
+              img = Image.new("RGB", (64, 64), color)
+              img.save(buf, format=fmt)
+              return buf.getvalue()
+
+
+          def fake_load_ensemble_models(state: backend_main.DetectorState) -> None:
+              state.smaug_processor = object()
+              state.smaug_backbone = object()
+              state.smaug_dense_weight = backend_main.torch.zeros(1)
+              state.smaug_dense_bias = backend_main.torch.zeros(1)
+              state.swinv2_processor = object()
+              state.swinv2_model = object()
+
+
+          class MLMBackendTests(unittest.TestCase):
+              def test_verdict_and_reliability_helpers(self) -> None:
+                  self.assertEqual(backend_main.classify_verdict(89.4), "LIKELY AI-GENERATED")
+                  self.assertEqual(backend_main.classify_verdict(55.0), "UNCERTAIN / MIXED")
+                  self.assertEqual(backend_main.classify_verdict(12.0), "LIKELY REAL / HUMAN")
+
+                  rel_hi, dis_hi, warn_hi = backend_main.assess_reliability(92.0, 0.90, 0.93)
+                  self.assertEqual(rel_hi, "HIGH")
+                  self.assertFalse(dis_hi)
+                  self.assertIsNone(warn_hi)
+
+                  rel_dis, dis_flag, warn_msg = backend_main.assess_reliability(52.0, 0.92, 0.10)
+                  self.assertEqual(rel_dis, "LOW")
+                  self.assertTrue(dis_flag)
+                  self.assertIsNotNone(warn_msg)
+
+              def test_eval_metrics(self) -> None:
+                  metrics = compute_binary_metrics([0, 0, 1, 1], [0.1, 0.2, 0.8, 0.9])
+                  self.assertEqual(metrics["accuracy"], 1.0)
+                  self.assertEqual(metrics["roc_auc"], 1.0)
+
+              def test_endpoints_and_validation(self) -> None:
+                  fake_logits = iter([(6.0, 6.0), (-6.0, -6.0), (0.0, 0.0), (5.0, -5.0)])
+
+                  def fake_infer(_state, _img):
+                      return next(fake_logits)
+
+                  with (
+                      patch.object(backend_main, "load_ensemble_models", side_effect=fake_load_ensemble_models),
+                      patch.object(backend_main, "_infer_single_image", side_effect=fake_infer),
+                      TestClient(backend_main.app) as client,
+                  ):
+                      home = client.get("/")
+                      self.assertEqual(home.status_code, 200)
+                      self.assertIn("MAKERSPACE", home.text)
+                      self.assertIn("aditeyahubhai@fam", home.text)
+
+                      health = client.get("/api/health")
+                      self.assertEqual(health.status_code, 200)
+                      hjson = health.json()
+                      self.assertEqual(hjson["status"], "online")
+                      self.assertTrue(hjson["model_loaded"])
+                      self.assertEqual(hjson["detector_version"], backend_main.DETECTOR_VERSION)
+
+                      single = client.post(
+                          "/api/detect",
+                          files=[("files", ("sample.png", make_image_bytes("PNG"), "image/png"))],
+                      )
+                      self.assertEqual(single.status_code, 200)
+                      sjson = single.json()
+                      self.assertEqual(len(sjson["results"]), 1)
+                      self.assertEqual(sjson["results"][0]["verdict"], "LIKELY AI-GENERATED")
+
+                      batch = client.post(
+                          "/api/detect",
+                          files=[
+                              ("files", ("real.jpg", make_image_bytes("JPEG"), "image/jpeg")),
+                              ("files", ("mid.webp", make_image_bytes("WEBP"), "image/webp")),
+                              ("files", ("split.png", make_image_bytes("PNG"), "image/png")),
+                          ],
+                      )
+                      self.assertEqual(batch.status_code, 200)
+                      bjson = batch.json()
+                      self.assertEqual(len(bjson["results"]), 3)
+                      self.assertEqual(bjson["results"][0]["verdict"], "LIKELY REAL / HUMAN")
+                      self.assertEqual(bjson["results"][1]["verdict"], "UNCERTAIN / MIXED")
+                      self.assertTrue(bjson["results"][2]["model_disagreement"])
+
+                      empty_batch = client.post("/api/detect")
+                      self.assertEqual(empty_batch.status_code, 400)
+
+                      too_many = client.post(
+                          "/api/detect",
+                          files=[
+                              ("files", (f"img{i}.png", make_image_bytes("PNG"), "image/png"))
+                              for i in range(4)
+                          ],
+                      )
+                      self.assertEqual(too_many.status_code, 400)
+
+                      bad_ext = client.post(
+                          "/api/detect",
+                          files=[("files", ("notes.txt", b"not an image", "text/plain"))],
+                      )
+                      self.assertEqual(bad_ext.status_code, 400)
+
+                      corrupted = client.post(
+                          "/api/detect",
+                          files=[("files", ("broken.png", b"corrupt-bytes", "image/png"))],
+                      )
+                      self.assertEqual(corrupted.status_code, 400)
+
+                      empty_file = client.post(
+                          "/api/detect",
+                          files=[("files", ("empty.png", b"", "image/png"))],
+                      )
+                      self.assertEqual(empty_file.status_code, 400)
+
+
+          suite = unittest.defaultTestLoader.loadTestsFromTestCase(MLMBackendTests)
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          if not result.wasSuccessful():
+              raise SystemExit(1)
+          EOF
+
